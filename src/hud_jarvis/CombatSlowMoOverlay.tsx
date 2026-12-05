@@ -38,7 +38,7 @@ export const CombatSlowMoOverlay: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [slowMo.active, resolveSlowMoCounter])
 
-  if (!slowMo.active || (gameMode !== 'combat' && gameMode !== 'survival')) return null
+  if (!slowMo.active || (gameMode !== 'combat' && gameMode !== 'survival' && gameMode !== 'cave_escape')) return null
 
   const Icon =
     slowMo.direction === 'up'

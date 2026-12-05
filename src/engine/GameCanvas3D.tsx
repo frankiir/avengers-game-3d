@@ -185,6 +185,7 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
             rotationY={rotY}
             isPlayer
             isMoving={isMoving}
+            isAirborne={posRef.current.y > 0.15}
             holdingPhone={gameMode === 'peaceful' && phoneOpen}
             speechBubble={showBubbleForPlayer}
             scaleMultiplier={heroScale}

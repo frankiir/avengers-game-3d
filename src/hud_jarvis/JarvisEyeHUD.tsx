@@ -26,7 +26,7 @@ export const JarvisEyeHUD: React.FC<JarvisEyeHUDProps> = ({ onFireWeapon }) => {
   const aiLabel = hero.aiName || 'J.A.R.V.I.S.'
   const lockedEnemy = enemies.find((e) => e.id === lockedEnemyId) || enemies[0]
 
-  if (!showFullHelmetHud && gameMode !== 'combat' && gameMode !== 'survival' && gameMode !== 'training') {
+  if (!showFullHelmetHud && gameMode !== 'combat' && gameMode !== 'survival' && gameMode !== 'training' && gameMode !== 'cave_escape') {
     return null
   }
 
@@ -128,7 +128,7 @@ export const JarvisEyeHUD: React.FC<JarvisEyeHUDProps> = ({ onFireWeapon }) => {
           )}
 
           {/* Quick Weapon Fire Buttons (Clickable + Keyboard 1/2/3 or F) */}
-          {(gameMode === 'combat' || gameMode === 'survival' || gameMode === 'training') && (
+          {(gameMode === 'combat' || gameMode === 'survival' || gameMode === 'training' || gameMode === 'cave_escape') && (
             <div className="pointer-events-auto mt-3 flex gap-2">
               <button
                 onClick={() => {

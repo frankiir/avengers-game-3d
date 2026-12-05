@@ -16,7 +16,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react'
-import { ALL_HEROES, CombatSubMode, GameMode, useGameStore } from '../store/useGameStore'
+import { ALL_HEROES, CombatSubMode, GameMode, MARK_TIERS, useGameStore } from '../store/useGameStore'
 import { audioEngine } from '../engine/AudioEngine'
 
 export const MainHUD: React.FC = () => {
@@ -48,11 +48,18 @@ export const MainHUD: React.FC = () => {
     combatScore,
     survivalWave,
     location,
+    markTierIndex,
+    caveKills,
+    caveEscaped,
+    ejectAndResetSuit,
   } = useGameStore()
 
   const hero = ALL_HEROES.find((h) => h.id === activeHeroId) || ALL_HEROES[0]
+  const currentMark = MARK_TIERS[markTierIndex] || MARK_TIERS[0]
+  const nextMark = MARK_TIERS[markTierIndex + 1]
 
   const modeLabels: { id: GameMode; label: string }[] = [
+    { id: 'cave_escape', label: '🔥 Hang Động → Mark 85' },
     { id: 'peaceful', label: '5. Hòa Bình' },
     { id: 'combat', label: '3. Chiến Đấu' },
     { id: 'survival', label: '4. Sinh Tồn' },
@@ -137,9 +144,27 @@ export const MainHUD: React.FC = () => {
         </div>
       </div>
 
-      {/* Sub-HUD for Combat / Survival / Training */}
-      {(gameMode === 'combat' || gameMode === 'survival' || gameMode === 'training') && (
-        <div className="fixed top-16 left-3 z-30 flex flex-wrap items-center gap-2 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs backdrop-blur">
+      {/* Sub-HUD for Cave Escape / Combat / Survival / Training */}
+      {(gameMode === 'cave_escape' || gameMode === 'combat' || gameMode === 'survival' || gameMode === 'training') && (
+        <div className="fixed top-16 left-3 z-30 flex flex-wrap items-center gap-2 bg-slate-950/85 border border-slate-700 rounded-xl px-3 py-1.5 text-xs backdrop-blur">
+          {gameMode === 'cave_escape' && (
+            <>
+              <span className="text-amber-300 font-bold">{currentMark.name}</span>
+              <span className="text-slate-400">|</span>
+              <span className="text-sky-300 font-mono">
+                Kills: {caveKills} {nextMark ? `/ ${currentMark.killsRequired} → ${nextMark.mark}` : '(MAX TIER)'}
+              </span>
+              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${caveEscaped ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                {caveEscaped ? '✓ ĐÃ THOÁT HANG ĐỘNG' : 'TRONG HANG ĐỘNG (Diệt lính để thoát)'}
+              </span>
+              <button
+                onClick={ejectAndResetSuit}
+                className="px-2 py-0.5 rounded bg-rose-600/30 hover:bg-rose-600/50 border border-rose-400/60 text-rose-200 text-[11px]"
+              >
+                Phá Giáp & Reset Mark 1
+              </button>
+            </>
+          )}
           {gameMode === 'combat' && (
             <>
               {(['1v1', '1v3', '1vMany', 'ManyvMany'] as CombatSubMode[]).map((sub) => (
@@ -161,12 +186,12 @@ export const MainHUD: React.FC = () => {
               DPS: {trainingDps} | Tổng đòn trúng: {trainingTotalHits}
             </span>
           )}
-          {(gameMode === 'combat' || gameMode === 'survival') && (
+          {(gameMode === 'combat' || gameMode === 'survival' || gameMode === 'cave_escape') && (
             <button
               onClick={triggerSlowMoAttack}
               className="px-2.5 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400 text-amber-200 font-semibold flex items-center gap-1"
             >
-              <Zap className="w-3 h-3" /> Kích hoạt Đòn Đánh Slow-Mo (0.25x)
+              <Zap className="w-3 h-3" /> Slow-Mo Phản Công (0.25x)
             </button>
           )}
         </div>

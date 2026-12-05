@@ -3,10 +3,11 @@ import { persist } from 'zustand/middleware'
 import charactersData from '../data/characters.json'
 import moviesData from '../data/movies_manifest.json'
 
-export type GameMode = 'hero_lab' | 'training' | 'combat' | 'survival' | 'peaceful'
+export type GameMode = 'cave_escape' | 'hero_lab' | 'training' | 'combat' | 'survival' | 'peaceful'
 export type CameraMode = 'orbit' | 'thirdPerson' | 'eyeView'
 export type CombatSubMode = '1v1' | '1v3' | '1vMany' | 'ManyvMany'
 export type WorldLocation =
+  | 'cave'
   | 'hometown'
   | 'malibu'
   | 'queens'
@@ -247,7 +248,38 @@ interface GameState {
   resolveSlowMoCounter: (dir: 'up' | 'down' | 'left' | 'right' | 'timeout') => void
   registerTrainingHit: (dmg: number) => void
   hotPlugMovies: (newMovies: MovieItem[]) => void
+
+  // Cave Escape & Mark 1-85 Progression
+  markTierIndex: number
+  caveKills: number
+  caveEscaped: boolean
+  startCaveEscape: () => void
+  ejectAndResetSuit: () => void
 }
+
+export interface MarkTierConfig {
+  mark: string
+  name: string
+  primaryColor: string
+  secondaryColor: string
+  accentColor: string
+  metalness: number
+  roughness: number
+  clearcoat: number
+  killsRequired: number
+  canFly: boolean
+  suitType: 'standard' | 'bezier_parts' | 'nanotech'
+}
+
+export const MARK_TIERS: MarkTierConfig[] = [
+  { mark: 'Mark I', name: 'Mark I (Cave Armor)', primaryColor: '#64748b', secondaryColor: '#334155', accentColor: '#f59e0b', metalness: 0.94, roughness: 0.45, clearcoat: 0.25, killsRequired: 2, canFly: false, suitType: 'standard' },
+  { mark: 'Mark III', name: 'Mark III (Classic Red & Gold)', primaryColor: '#991b1b', secondaryColor: '#d4af37', accentColor: '#38bdf8', metalness: 0.92, roughness: 0.18, clearcoat: 1.0, killsRequired: 4, canFly: true, suitType: 'standard' },
+  { mark: 'Mark VII', name: 'Mark VII (New York Pod)', primaryColor: '#8b1a1a', secondaryColor: '#eab308', accentColor: '#7dd3fc', metalness: 0.93, roughness: 0.16, clearcoat: 1.0, killsRequired: 6, canFly: true, suitType: 'standard' },
+  { mark: 'Mark XLII', name: 'Mark XLII (Autonomous Bezier)', primaryColor: '#c9a24d', secondaryColor: '#8c1c1c', accentColor: '#7dd3fc', metalness: 0.91, roughness: 0.2, clearcoat: 0.95, killsRequired: 8, canFly: true, suitType: 'bezier_parts' },
+  { mark: 'Mark L', name: 'Mark L (Bleeding Edge Nanotech)', primaryColor: '#991b1b', secondaryColor: '#eab308', accentColor: '#38bdf8', metalness: 0.95, roughness: 0.12, clearcoat: 1.0, killsRequired: 10, canFly: true, suitType: 'nanotech' },
+  { mark: 'Mark LXXXV', name: 'Mark LXXXV (Endgame Nanotech)', primaryColor: '#7f1d1d', secondaryColor: '#d4af37', accentColor: '#38bdf8', metalness: 0.96, roughness: 0.1, clearcoat: 1.0, killsRequired: 13, canFly: true, suitType: 'nanotech' },
+  { mark: 'Symbiote', name: 'Symbiote Superior Armor', primaryColor: '#1e293b', secondaryColor: '#94a3b8', accentColor: '#6366f1', metalness: 0.98, roughness: 0.08, clearcoat: 1.0, killsRequired: 99, canFly: true, suitType: 'nanotech' },
+]
 
 export const ALL_HEROES: HeroCharacter[] = charactersData.heroes as HeroCharacter[]
 export const ALL_VILLAINS: HeroCharacter[] = charactersData.villains as HeroCharacter[]
@@ -386,9 +418,44 @@ export const useGameStore = create<GameState>()(
       movies: moviesData.movies as MovieItem[],
       activeModal: 'none',
 
+      markTierIndex: 0,
+      caveKills: 0,
+      caveEscaped: false,
+
+      startCaveEscape: () => {
+        set({
+          gameMode: 'cave_escape',
+          location: 'cave',
+          activeHeroId: 'iron_man_mk85',
+          markTierIndex: 0,
+          caveKills: 0,
+          caveEscaped: false,
+          isSuitedUp: true,
+          suitUpProgress: 1,
+          playerPos: [0, 0, 10],
+          enemies: [
+            { id: 'cave_guard_1', name: 'Ten Rings Heavy Guard', hp: 320, maxHp: 320, position: [-4, 1, -4], color: '#475569', accentColor: '#f59e0b' },
+            { id: 'cave_guard_2', name: 'Ten Rings Bunker Guard', hp: 320, maxHp: 320, position: [4, 1, -6], color: '#334155', accentColor: '#ef4444' },
+            { id: 'cave_gate_boss', name: 'Cave Gate Mech', hp: 550, maxHp: 550, position: [0, 1.2, -12], color: '#78350f', accentColor: '#fbbf24', isBoss: true },
+          ],
+          lockedEnemyId: 'cave_guard_1',
+        })
+      },
+
+      ejectAndResetSuit: () => {
+        set({
+          isSuitedUp: false,
+          suitUpProgress: 0,
+          markTierIndex: 0,
+          caveKills: 0,
+        })
+      },
+
       setGameMode: (mode) => {
         set({ gameMode: mode, activeVehicle: 'none', slowMo: { active: false, direction: 'right', attackerName: '', expiresAt: 0 }, timeScale: 1 })
-        if (mode === 'combat') {
+        if (mode === 'cave_escape') {
+          get().startCaveEscape()
+        } else if (mode === 'combat') {
           get().spawnCombatWave(get().combatSubMode, 1)
         } else if (mode === 'survival') {
           get().spawnCombatWave('1vMany', 1)
@@ -654,15 +721,41 @@ export const useGameStore = create<GameState>()(
           .filter((e) => e.hp > 0)
 
         const defeatedCount = state.enemies.length - updated.length
+        const nextKills = state.gameMode === 'cave_escape' ? state.caveKills + defeatedCount : state.caveKills
+        let nextTier = state.markTierIndex
+        if (state.gameMode === 'cave_escape') {
+          while (nextTier < MARK_TIERS.length - 1 && nextKills >= MARK_TIERS[nextTier].killsRequired) {
+            nextTier += 1
+          }
+        }
+
+        const justUpgraded = nextTier > state.markTierIndex
+
         set({
           enemies: updated,
           lockedEnemyId: updated.some((e) => e.id === state.lockedEnemyId) ? state.lockedEnemyId : updated[0]?.id || null,
           combatScore: state.combatScore + defeatedCount * 500,
           credits: state.credits + defeatedCount * 350,
           xp: state.xp + defeatedCount * 80,
+          caveKills: nextKills,
+          markTierIndex: nextTier,
+          suitUpAnimating: justUpgraded ? true : state.suitUpAnimating,
+          suitUpProgress: justUpgraded ? 0 : state.suitUpProgress,
+          isSuitedUp: justUpgraded ? true : state.isSuitedUp,
         })
 
-        if (updated.length === 0 && (state.gameMode === 'survival' || state.gameMode === 'combat')) {
+        if (updated.length === 0 && state.gameMode === 'cave_escape') {
+          const escapedNow = !state.caveEscaped
+          setTimeout(() => {
+            const cur = get()
+            if (cur.gameMode === 'cave_escape') {
+              if (escapedNow) {
+                set({ caveEscaped: true, location: 'malibu', playerPos: [0, 0, 10] })
+              }
+              cur.spawnCombatWave('1v3', cur.survivalWave + 1)
+            }
+          }, 1100)
+        } else if (updated.length === 0 && (state.gameMode === 'survival' || state.gameMode === 'combat')) {
           const nextWave = state.survivalWave + 1
           setTimeout(() => {
             const cur = get()

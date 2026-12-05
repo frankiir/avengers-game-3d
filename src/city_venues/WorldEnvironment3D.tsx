@@ -16,7 +16,9 @@ export const WorldEnvironment3D: React.FC = () => {
   })
 
   const groundColor =
-    location === 'asgard'
+    location === 'cave'
+      ? '#292524'
+      : location === 'asgard'
       ? '#475569'
       : location === 'titan'
       ? '#7c2d12'
@@ -37,6 +39,45 @@ export const WorldEnvironment3D: React.FC = () => {
           <meshStandardMaterial color={groundColor} roughness={0.85} metalness={0.05} />
         </mesh>
       </RigidBody>
+
+      {/* CAVE ESCAPE ENVIRONMENT (Afghanistan Cave Forge) */}
+      {location === 'cave' && (
+        <group>
+          {/* Rocky Cave Walls & Ceiling Arch */}
+          <mesh position={[-14, 5, -2]} rotation={[0, 0.2, 0]} castShadow receiveShadow>
+            <dodecahedronGeometry args={[7, 1]} />
+            <meshStandardMaterial color="#44403c" roughness={0.95} />
+          </mesh>
+          <mesh position={[14, 5, -2]} rotation={[0, -0.2, 0]} castShadow receiveShadow>
+            <dodecahedronGeometry args={[7, 1]} />
+            <meshStandardMaterial color="#44403c" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 12, -4]} scale={[2.6, 0.7, 2.2]}>
+            <dodecahedronGeometry args={[7, 1]} />
+            <meshStandardMaterial color="#292524" roughness={0.95} />
+          </mesh>
+
+          {/* Glowing Arc Reactor Forge & Anvil */}
+          <group position={[-4, 0, 5]}>
+            <mesh position={[0, 0.6, 0]} castShadow>
+              <cylinderGeometry args={[0.9, 1.1, 1.2, 12]} />
+              <meshPhysicalMaterial color="#1c1917" metalness={0.8} roughness={0.5} />
+            </mesh>
+            <pointLight position={[0, 2, 0]} color="#fb923c" intensity={8} distance={18} />
+            <mesh position={[0, 1.25, 0]}>
+              <sphereGeometry args={[0.35, 16, 16]} />
+              <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={3.5} toneMapped={false} />
+            </mesh>
+          </group>
+
+          {/* Cave Exit Light Gate */}
+          <mesh position={[0, 3.5, -18]}>
+            <torusGeometry args={[4.5, 0.45, 12, 28, Math.PI]} />
+            <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={2.2} toneMapped={false} />
+          </mesh>
+          <pointLight position={[0, 4, -18]} color="#fef08a" intensity={10} distance={26} />
+        </group>
+      )}
 
       {/* Main Road / Boulevard */}
       <mesh position={[0, 0.01, 0]} receiveShadow>
