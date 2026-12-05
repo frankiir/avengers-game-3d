@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0",
+  "hotPlugSupported": true,
+  "movies": [
+    {
+      "id": "iron_man_1_3",
+      "title": "Iron Man Trilogy (1–3)",
+      "year": "2008–2013",
+      "category": "Solo",
+      "featuredLocation": "malibu",
+      "unlocks": ["iron_man_mk42", "iron_man_mk85"],
+      "description": "Từ Mark 1 trong hang động đến Mark 42 bay tự lắp tại biệt thự Malibu."
+    },
+    {
+      "id": "cap_1_3",
+      "title": "Captain America Trilogy (1–3)",
+      "year": "2011–2016",
+      "category": "Solo",
+      "featuredLocation": "military_base",
+      "unlocks": ["captain_america", "winter_soldier"],
+      "description": "Chiến trường Thế chiến II, S.H.I.E.L.D. và Nội chiến Siêu anh hùng."
+    },
+    {
+      "id": "thor_1_4",
+      "title": "Thor Saga (1–4)",
+      "year": "2011–2022",
+      "category": "Solo",
+      "featuredLocation": "asgard",
+      "unlocks": ["thor_odinson", "hela"],
+      "description": "Cung điện Asgard, Cầu vồng Bifrost và New Asgard tại Na Uy."
+    },
+    {
+      "id": "spider_man_1_3",
+      "title": "Spider-Man Home Trilogy (1–3)",
+      "year": "2017–2021",
+      "category": "Solo",
+      "featuredLocation": "school",
+      "unlocks": ["spider_man_iron"],
+      "description": "Trung học Midtown, phòng lab ESU và bộ giáp Iron Spider của Tony Stark."
+    },
+    {
+      "id": "avengers_1",
+      "title": "The Avengers (2012)",
+      "year": "2012",
+      "category": "Avengers",
+      "featuredLocation": "queens",
+      "unlocks": ["loki", "chitauri_leviathan"],
+      "description": "Trận chiến New York chống lại Loki và đội quân Chitauri."
+    },
+    {
+      "id": "avengers_2",
+      "title": "Avengers: Age of Ultron",
+      "year": "2015",
+      "category": "Avengers",
+      "featuredLocation": "compound",
+      "unlocks": ["ultron", "vision", "scarlet_witch", "quicksilver", "helen_cho"],
+      "description": "Phòng lab Dr. Helen Cho, Regeneration Cradle và trận chiến Sokovia."
+    },
+    {
+      "id": "avengers_3",
+      "title": "Avengers: Infinity War",
+      "year": "2018",
+      "category": "Avengers",
+      "featuredLocation": "wakanda",
+      "unlocks": ["thanos", "black_order", "outriders"],
+      "description": "Bảo vệ Wakanda và hành tinh Titan trước Thanos cùng 6 Đá Vô cực."
+    },
+    {
+      "id": "avengers_4",
+      "title": "Avengers: Endgame",
+      "year": "2019",
+      "category": "Avengers",
+      "featuredLocation": "compound",
+      "unlocks": ["ant_man", "captain_marvel"],
+      "description": "Du hành Lượng tử (Quantum Realm), Mark 85 Nanotech và trận chiến cuối cùng."
+    },
+    {
+      "id": "avengers_doomsday",
+      "title": "Avengers: Doomsday",
+      "year": "18/12/2026",
+      "category": "Hot-Plug Upcoming",
+      "featuredLocation": "quantum_realm",
+      "unlocks": ["doctor_strange", "iron_man_mk85"],
+      "description": "Sự kiện Đa vũ trụ mới (Nạp nóng từ movies_manifest.json)."
+    },
+    {
+      "id": "avengers_secret_wars",
+      "title": "Avengers: Secret Wars",
+      "year": "17/12/2027",
+      "category": "Hot-Plug Upcoming",
+      "featuredLocation": "titan",
+      "unlocks": ["captain_marvel", "black_panther", "thor_odinson"],
+      "description": "Đại chiến Battleworld đa vũ trụ (Nạp nóng từ movies_manifest.json)."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #020617;
+    color: #f1f5f9;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom scrollbar for JARVIS & Smartphone UI */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.45);
+  border-radius: 9999px;
+}
+
+@keyframes jarvisScan {
+  0% { transform: translateY(-100%); opacity: 0.2; }
+  50% { opacity: 0.6; }
+  100% { transform: translateY(100vh); opacity: 0.1; }
+}
+
+.jarvis-scanline {
+  animation: jarvisScan 4s linear infinite;
+}
+
+@keyframes reticleSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.reticle-spin {
+  animation: reticleSpin 3.5s linear infinite;
+}
