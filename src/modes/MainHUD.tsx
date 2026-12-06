@@ -260,6 +260,30 @@ export const MainHUD: React.FC = () => {
         >
           <Film className="w-3.5 h-3.5" /> Phim MCU
         </button>
+        <label className="px-3 py-1.5 rounded-xl bg-orange-600/25 hover:bg-orange-600/45 border border-orange-400/50 text-xs font-semibold text-orange-200 cursor-pointer">
+          🎨 Blender Nhân Vật (.glb)
+          <input
+            type="file"
+            accept=".glb,.gltf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) useGameStore.getState().setCustomPlayerGlbUrl(URL.createObjectURL(file))
+            }}
+          />
+        </label>
+        <label className="px-3 py-1.5 rounded-xl bg-orange-600/25 hover:bg-orange-600/45 border border-orange-400/50 text-xs font-semibold text-orange-200 cursor-pointer">
+          🏙️ Blender Hình Nền (.glb)
+          <input
+            type="file"
+            accept=".glb,.gltf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) useGameStore.getState().setCustomBgGlbUrl(URL.createObjectURL(file))
+            }}
+          />
+        </label>
       </div>
     </>
   )

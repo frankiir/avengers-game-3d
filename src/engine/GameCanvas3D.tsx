@@ -10,6 +10,7 @@ import { FirstPersonHands } from '../characters/FirstPersonHands'
 import { WorldEnvironment3D } from '../city_venues/WorldEnvironment3D'
 import { VehicleMesh } from '../vehicles/VehicleMesh'
 import { SpaceshipMesh } from '../spaceships/SpaceshipMesh'
+import { BlenderGLBModel } from './BlenderModelSupport'
 
 interface Projectile {
   id: string
@@ -42,6 +43,8 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
     activeSpeechBubble,
     triggerSuitUp,
     timeScale,
+    customPlayerGlbUrl,
+    customBgGlbUrl,
   } = useGameStore()
 
   const hero = ALL_HEROES.find((h) => h.id === activeHeroId) || ALL_HEROES[0]
@@ -173,11 +176,19 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
       )}
 
       <WorldEnvironment3D />
+      {customBgGlbUrl && <BlenderGLBModel url={customBgGlbUrl} position={[0, 0, 0]} />}
 
       {/* Player Hero OR Vehicle OR Spaceship */}
       {activeVehicle === 'none' ? (
         cameraMode === 'eyeView' ? (
           <FirstPersonHands hero={hero} />
+        ) : customPlayerGlbUrl ? (
+          <BlenderGLBModel
+            url={customPlayerGlbUrl}
+            position={[posRef.current.x, posRef.current.y, posRef.current.z]}
+            rotationY={rotY}
+            scale={heroScale}
+          />
         ) : (
           <HeroAvatar
             hero={hero}

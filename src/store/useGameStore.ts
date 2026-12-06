@@ -255,6 +255,12 @@ interface GameState {
   caveEscaped: boolean
   startCaveEscape: () => void
   ejectAndResetSuit: () => void
+
+  // Blender .GLB Custom Character & Background
+  customPlayerGlbUrl: string | null
+  customBgGlbUrl: string | null
+  setCustomPlayerGlbUrl: (url: string | null) => void
+  setCustomBgGlbUrl: (url: string | null) => void
 }
 
 export interface MarkTierConfig {
@@ -421,6 +427,11 @@ export const useGameStore = create<GameState>()(
       markTierIndex: 0,
       caveKills: 0,
       caveEscaped: false,
+
+      customPlayerGlbUrl: null,
+      customBgGlbUrl: null,
+      setCustomPlayerGlbUrl: (url) => set({ customPlayerGlbUrl: url }),
+      setCustomBgGlbUrl: (url) => set({ customBgGlbUrl: url }),
 
       startCaveEscape: () => {
         set({
