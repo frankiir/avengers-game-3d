@@ -3,6 +3,7 @@ import { Film, Globe, PlusCircle, Rocket, X } from 'lucide-react'
 import { useGameStore, WorldLocation } from '../store/useGameStore'
 
 const WORLD_NODES: { id: WorldLocation; name: string; tier: string; desc: string }[] = [
+  { id: 'stark_tower_hq', name: 'Bên Trong Tòa Nhà Stark Tower / HQ', tier: 'Blender Nội thất', desc: 'Đại sảnh đá cẩm thạch, Hall of Armor 7 buồng giáp & Bàn Hologram' },
   { id: 'hometown', name: 'Quê Hương: Việt Nam – Hà Nội', tier: 'Thành phố / Đất nước', desc: 'Nhà riêng, Công ty, Bảo tàng, Khu vui chơi & Hồ Hoàn Kiếm' },
   { id: 'malibu', name: 'Mỹ — Biệt Thự Malibu', tier: 'Đất nước', desc: 'Gara xe, Hall of Armor, Bãi đáp Quinjet' },
   { id: 'queens', name: 'Mỹ — Queens & Sanctum Sanctorum', tier: 'Thành phố', desc: 'Căn hộ Queens & Thánh đường Phép thuật' },
@@ -12,6 +13,9 @@ const WORLD_NODES: { id: WorldLocation; name: string; tier: string; desc: string
   { id: 'wakanda', name: 'Wakanda (Châu Phi)', tier: 'Đất nước', desc: 'Công nghệ Vibranium & Bảo vệ vương quốc' },
   { id: 'asgard', name: 'Asgard & Cầu Vồng Bifrost', tier: 'Vũ trụ / Jump Point', desc: 'Cung điện Hoàng gia Asgard & New Asgard (Na Uy)' },
   { id: 'titan', name: 'Hành Tinh Titan', tier: 'Vũ trụ / Jump Point', desc: 'Không gian vũ trụ, Tuần tra Benatar & Chiến đấu Thanos' },
+  { id: 'deep_space', name: 'Vũ Trụ Sâu & Cổng Jump Gate', tier: 'Không gian Vũ Trụ', desc: 'Vành đai thiên thạch Blender 3D, hành tinh có vành đai & tinh vân' },
+  { id: 'knowhere', name: 'Trạm Vũ Trụ Knowhere', tier: 'Không gian Vũ Trụ', desc: 'Căn cứ Guardians giữa dải ngân hà' },
+  { id: 'vormir', name: 'Hành Tinh Vormir (Soul Realm)', tier: 'Không gian Vũ Trụ', desc: 'Thế giới vũ trụ huyền bí dưới bầu trời tinh vân tím' },
   { id: 'quantum_realm', name: 'Quantum Realm (Lượng Tử Giới)', tier: 'Đa Vũ Trụ', desc: 'Du hành thời gian & Nghiên cứu hạt Pym' },
 ]
 

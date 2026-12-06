@@ -17,9 +17,12 @@ import {
   Zap,
 } from 'lucide-react'
 import { ALL_HEROES, CombatSubMode, GameMode, MARK_TIERS, useGameStore } from '../store/useGameStore'
+import { ALL_ARMOR_VERSIONS } from '../data/ArmorVersions'
 import { audioEngine } from '../engine/AudioEngine'
 
-export const MainHUD: React.FC = () => {
+export const MainHUD: React.FC<{
+  onSpecialAction?: (action: 'slam' | 'melee') => void
+}> = ({ onSpecialAction }) => {
   const {
     gameMode,
     setGameMode,
@@ -52,26 +55,31 @@ export const MainHUD: React.FC = () => {
     caveKills,
     caveEscaped,
     ejectAndResetSuit,
+    selectedArmorId,
+    setSelectedArmorId,
+    helmetOpen,
+    toggleHelmetOpen,
   } = useGameStore()
 
   const hero = ALL_HEROES.find((h) => h.id === activeHeroId) || ALL_HEROES[0]
   const currentMark = MARK_TIERS[markTierIndex] || MARK_TIERS[0]
   const nextMark = MARK_TIERS[markTierIndex + 1]
+  const isIronFamily = hero.id.includes('iron_man') || hero.id === 'war_machine'
 
   const modeLabels: { id: GameMode; label: string }[] = [
+    { id: 'combat', label: '⚔️ Chiến Đấu (Đồng Đội vs Địch)' },
     { id: 'cave_escape', label: '🔥 Hang Động → Mark 85' },
-    { id: 'peaceful', label: '5. Hòa Bình' },
-    { id: 'combat', label: '3. Chiến Đấu' },
-    { id: 'survival', label: '4. Sinh Tồn' },
-    { id: 'training', label: '2. Huấn Luyện' },
-    { id: 'hero_lab', label: '1. Hero Lab' },
+    { id: 'peaceful', label: '🏙️ Hòa Bình' },
+    { id: 'survival', label: '🛡️ Sinh Tồn' },
+    { id: 'training', label: '🎯 Huấn Luyện' },
+    { id: 'hero_lab', label: '🔧 Hero Lab' },
   ]
 
   return (
     <>
       {/* Top Bar */}
       <div className="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        {/* Left: Mode & Hero Selector */}
+        {/* Left: Mode, Hero & All Armor Versions Selector */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-950/80 border border-slate-700/80 rounded-2xl p-1.5 backdrop-blur-md shadow-xl">
           {modeLabels.map((m) => (
             <button
@@ -97,16 +105,38 @@ export const MainHUD: React.FC = () => {
             ))}
           </select>
 
+          {isIronFamily && (
+            <select
+              value={selectedArmorId}
+              onChange={(e) => setSelectedArmorId(e.target.value)}
+              className="bg-slate-900 border border-sky-500/60 rounded-xl px-2.5 py-1 text-xs text-sky-300 font-semibold focus:outline-none"
+              title="Chọn tất cả các phiên bản giáp Iron Man (kèm thoại J.A.R.V.I.S.)"
+            >
+              {ALL_ARMOR_VERSIONS.map((a) => (
+                <option key={a.id} value={a.id}>
+                  🛡️ {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
-            onClick={() => {
-              audioEngine.playSuitUp()
-              triggerSuitUp()
-            }}
+            onClick={() => triggerSuitUp()}
             className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-semibold flex items-center gap-1"
-            title="Click vào Arc Reactor trên ngực hoặc nút này để chạy Nanotech / Bezier Suit-Up"
+            title="Mặc / Tháo giáp kèm hội thoại J.A.R.V.I.S."
           >
-            <Sparkles className="w-3.5 h-3.5" /> {isSuitedUp ? 'Tháo Giáp' : 'Suit-Up'}
+            <Sparkles className="w-3.5 h-3.5" /> {isSuitedUp ? 'Tháo Giáp' : 'Mặc Giáp (JARVIS)'}
           </button>
+
+          {hero.hasArmor && isSuitedUp && (
+            <button
+              onClick={toggleHelmetOpen}
+              className="px-2.5 py-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 text-xs font-semibold"
+              title="Mở / Đóng mặt nạ để xem khuôn mặt thật"
+            >
+              {helmetOpen ? 'Đóng Mặt Nạ [H]' : 'Mở Mặt Nạ [H]'}
+            </button>
+          )}
 
           {hero.canResize && (
             <button
@@ -187,12 +217,26 @@ export const MainHUD: React.FC = () => {
             </span>
           )}
           {(gameMode === 'combat' || gameMode === 'survival' || gameMode === 'cave_escape') && (
-            <button
-              onClick={triggerSlowMoAttack}
-              className="px-2.5 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400 text-amber-200 font-semibold flex items-center gap-1"
-            >
-              <Zap className="w-3 h-3" /> Slow-Mo Phản Công (0.25x)
-            </button>
+            <>
+              <button
+                onClick={triggerSlowMoAttack}
+                className="px-2.5 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400 text-amber-200 font-semibold flex items-center gap-1"
+              >
+                <Zap className="w-3 h-3" /> Slow-Mo (0.25x)
+              </button>
+              <button
+                onClick={() => onSpecialAction?.('slam')}
+                className="px-2.5 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400 text-sky-200 font-semibold"
+              >
+                [R] Ground Slam
+              </button>
+              <button
+                onClick={() => onSpecialAction?.('melee')}
+                className="px-2.5 py-0.5 rounded bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400 text-rose-200 font-semibold"
+              >
+                [G] Kiếm Nano Cận Chiến
+              </button>
+            </>
           )}
         </div>
       )}

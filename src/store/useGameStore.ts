@@ -2,11 +2,14 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import charactersData from '../data/characters.json'
 import moviesData from '../data/movies_manifest.json'
+import { ALL_ARMOR_VERSIONS } from '../data/ArmorVersions'
+import { audioEngine } from '../engine/AudioEngine'
 
 export type GameMode = 'cave_escape' | 'hero_lab' | 'training' | 'combat' | 'survival' | 'peaceful'
 export type CameraMode = 'orbit' | 'thirdPerson' | 'eyeView'
 export type CombatSubMode = '1v1' | '1v3' | '1vMany' | 'ManyvMany'
 export type WorldLocation =
+  | 'stark_tower_hq'
   | 'cave'
   | 'hometown'
   | 'malibu'
@@ -18,6 +21,9 @@ export type WorldLocation =
   | 'wakanda'
   | 'titan'
   | 'quantum_realm'
+  | 'deep_space'
+  | 'knowhere'
+  | 'vormir'
 
 export type VehicleType = 'none' | 'suv' | 'supercar' | 'moto' | 'quinjet' | 'benatar' | 'helicarrier' | 'chitauri_skiff'
 
@@ -261,6 +267,13 @@ interface GameState {
   customBgGlbUrl: string | null
   setCustomPlayerGlbUrl: (url: string | null) => void
   setCustomBgGlbUrl: (url: string | null) => void
+
+  // All Armor Versions, Helmet Reveal & Allied Squad
+  selectedArmorId: string
+  helmetOpen: boolean
+  allies: string[]
+  setSelectedArmorId: (armorId: string) => void
+  toggleHelmetOpen: () => void
 }
 
 export interface MarkTierConfig {
@@ -433,11 +446,36 @@ export const useGameStore = create<GameState>()(
       setCustomPlayerGlbUrl: (url) => set({ customPlayerGlbUrl: url }),
       setCustomBgGlbUrl: (url) => set({ customBgGlbUrl: url }),
 
+      selectedArmorId: 'mk85',
+      helmetOpen: false,
+      allies: ['captain_america', 'thor_odinson', 'spider_man_iron'],
+
+      setSelectedArmorId: (armorId) => {
+        const preset = ALL_ARMOR_VERSIONS.find((a) => a.id === armorId) || ALL_ARMOR_VERSIONS[0]
+        set({
+          selectedArmorId: preset.id,
+          isSuitedUp: true,
+          suitUpAnimating: true,
+          suitUpProgress: 0,
+          heroScale: preset.scaleBoost || 1,
+          activeSpeechBubble: {
+            sender: 'J.A.R.V.I.S.',
+            text: preset.jarvisGreeting,
+            expiresAt: Date.now() + 6000,
+          },
+        })
+        audioEngine.playSuitUp()
+        audioEngine.speakComms(preset.jarvisGreeting)
+      },
+
+      toggleHelmetOpen: () => set((s) => ({ helmetOpen: !s.helmetOpen })),
+
       startCaveEscape: () => {
         set({
           gameMode: 'cave_escape',
           location: 'cave',
           activeHeroId: 'iron_man_mk85',
+          selectedArmorId: 'mk1',
           markTierIndex: 0,
           caveKills: 0,
           caveEscaped: false,
@@ -445,8 +483,8 @@ export const useGameStore = create<GameState>()(
           suitUpProgress: 1,
           playerPos: [0, 0, 10],
           enemies: [
-            { id: 'cave_guard_1', name: 'Ten Rings Heavy Guard', hp: 320, maxHp: 320, position: [-4, 1, -4], color: '#475569', accentColor: '#f59e0b' },
-            { id: 'cave_guard_2', name: 'Ten Rings Bunker Guard', hp: 320, maxHp: 320, position: [4, 1, -6], color: '#334155', accentColor: '#ef4444' },
+            { id: 'cave_guard_1', name: 'Ten Rings Mech Guard', hp: 320, maxHp: 320, position: [-4, 1, -4], color: '#475569', accentColor: '#f59e0b' },
+            { id: 'cave_guard_2', name: 'Ten Rings Heavy Bot', hp: 320, maxHp: 320, position: [4, 1, -6], color: '#334155', accentColor: '#ef4444' },
             { id: 'cave_gate_boss', name: 'Cave Gate Mech', hp: 550, maxHp: 550, position: [0, 1.2, -12], color: '#78350f', accentColor: '#fbbf24', isBoss: true },
           ],
           lockedEnemyId: 'cave_guard_1',
@@ -501,7 +539,7 @@ export const useGameStore = create<GameState>()(
       setLocation: (loc) =>
         set({
           location: loc,
-          playerPos: [0, 0.5, 8],
+          playerPos: loc === 'stark_tower_hq' ? [0, 0.5, -24] : [0, 0.5, 8],
           activeVehicle: 'none',
           summonedVehiclePos: null,
         }),
@@ -510,25 +548,58 @@ export const useGameStore = create<GameState>()(
 
       setActiveHero: (heroId) => {
         const found = ALL_HEROES.find((h) => h.id === heroId) || ALL_HEROES[0]
+        const alliesPool = ['iron_man_mk85', 'captain_america', 'thor_odinson', 'spider_man_iron', 'black_panther', 'doctor_strange']
+          .filter((id) => id !== found.id)
+          .slice(0, 3)
+        const isIronHero = found.hasJarvis || found.id.includes('iron') || found.id === 'war_machine'
+        const greeting = isIronHero
+          ? `${found.aiName || 'J.A.R.V.I.S.'}: Đã nhận diện sinh trắc học ${found.alias}. Hệ thống giáp ${found.name} đã kết nối trực tuyến!`
+          : `J.A.R.V.I.S. Comms: Chào mừng ${found.name} gia nhập đội hình chiến đấu Avengers.`
+
         set({
           activeHeroId: found.id,
           heroHp: found.hp,
           heroMaxHp: found.hp,
           heroScale: 1,
           isSuitedUp: true,
-          suitUpProgress: 1,
+          suitUpAnimating: true,
+          suitUpProgress: 0,
+          allies: alliesPool,
+          activeSpeechBubble: {
+            sender: found.aiName || 'J.A.R.V.I.S.',
+            text: greeting,
+            expiresAt: Date.now() + 5500,
+          },
         })
+        audioEngine.playSuitUp()
+        audioEngine.speakComms(greeting)
       },
 
       setHeroScale: (scale) => set({ heroScale: scale }),
 
       triggerSuitUp: () => {
-        const currentlySuited = get().isSuitedUp
+        const state = get()
+        const nextSuited = !state.isSuitedUp
+        const hero = ALL_HEROES.find((h) => h.id === state.activeHeroId) || ALL_HEROES[0]
+        const preset = ALL_ARMOR_VERSIONS.find((a) => a.id === state.selectedArmorId)
+        const jarvisLine = nextSuited
+          ? preset && (hero.id.includes('iron_man') || hero.id === 'war_machine')
+            ? preset.jarvisGreeting
+            : `${hero.aiName || 'J.A.R.V.I.S.'}: Đang kích hoạt giáp chiến đấu cho ${hero.alias}. Lò phản ứng và vũ khí đạt 100%.`
+          : `${hero.aiName || 'J.A.R.V.I.S.'}: Đã thu hồi giáp về chế độ thường phục. Hệ thống chờ lệnh của Ngài.`
+
         set({
           suitUpAnimating: true,
-          suitUpProgress: currentlySuited ? 1 : 0,
-          isSuitedUp: !currentlySuited,
+          suitUpProgress: state.isSuitedUp ? 1 : 0,
+          isSuitedUp: nextSuited,
+          activeSpeechBubble: {
+            sender: hero.aiName || 'J.A.R.V.I.S.',
+            text: jarvisLine,
+            expiresAt: Date.now() + 5500,
+          },
         })
+        audioEngine.playSuitUp()
+        audioEngine.speakComms(jarvisLine)
       },
 
       setSuitUpProgress: (p, animating, suited) => set({ suitUpProgress: p, suitUpAnimating: animating, isSuitedUp: suited }),

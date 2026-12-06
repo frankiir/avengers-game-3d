@@ -4,9 +4,10 @@ import { Html } from '@react-three/drei'
 import { RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore'
+import { BlenderGLBModel } from '../engine/BlenderModelSupport'
 
 export const WorldEnvironment3D: React.FC = () => {
-  const { location, isNight, setActiveModal, playWithKidsAtPark } = useGameStore()
+  const { location, isNight, setActiveModal, playWithKidsAtPark, setLocation } = useGameStore()
   const ferrisRef = useRef<THREE.Group>(null)
   const carouselRef = useRef<THREE.Group>(null)
 
@@ -15,30 +16,100 @@ export const WorldEnvironment3D: React.FC = () => {
     if (carouselRef.current) carouselRef.current.rotation.y += delta * 0.7
   })
 
+  const isCosmic =
+    location === 'deep_space' ||
+    location === 'knowhere' ||
+    location === 'vormir' ||
+    location === 'titan' ||
+    location === 'quantum_realm'
+
   const groundColor =
-    location === 'cave'
+    location === 'stark_tower_hq'
+      ? '#0f172a'
+      : location === 'cave'
       ? '#292524'
       : location === 'asgard'
       ? '#475569'
       : location === 'titan'
       ? '#7c2d12'
+      : location === 'vormir'
+      ? '#1e1b4b'
+      : location === 'knowhere'
+      ? '#31102f'
+      : location === 'deep_space'
+      ? '#030712'
       : location === 'quantum_realm'
       ? '#3b0764'
       : location === 'wakanda'
       ? '#14532d'
       : isNight
       ? '#0f172a'
-      : '#1e3a2f'
+      : '#1e293b'
 
   return (
     <group>
       {/* Physics Ground Plane */}
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[0, -0.5, 0]} receiveShadow>
-          <boxGeometry args={[180, 1, 180]} />
-          <meshStandardMaterial color={groundColor} roughness={0.85} metalness={0.05} />
+          <boxGeometry args={[240, 1, 240]} />
+          <meshPhysicalMaterial
+            color={groundColor}
+            roughness={location === 'stark_tower_hq' ? 0.16 : 0.78}
+            metalness={location === 'stark_tower_hq' ? 0.35 : 0.08}
+          />
         </mesh>
       </RigidBody>
+
+      {/* BLENDER-GENERATED INTERIOR BUILDING (Stark Tower / Avengers HQ + Hall of Armor) */}
+      {(location === 'stark_tower_hq' || location === 'hometown' || location === 'malibu' || location === 'compound') && (
+        <group>
+          <BlenderGLBModel url="./models/stark_interior_hq.glb" position={[0, 0, 0]} />
+          <Html position={[0, 4.5, -28]} center distanceFactor={22}>
+            <button
+              onClick={() => setLocation(location === 'stark_tower_hq' ? 'hometown' : 'stark_tower_hq')}
+              className="px-3 py-1 rounded-full bg-sky-600/90 hover:bg-sky-500 text-white text-xs font-bold shadow-lg whitespace-nowrap"
+            >
+              {location === 'stark_tower_hq'
+                ? '🏙️ Bay Ra Ngoài Thành Phố'
+                : '🏢 Đi Vào Bên Trong Tòa Nhà Stark HQ (Blender Interior)'}
+            </button>
+          </Html>
+        </group>
+      )}
+
+      {/* BLENDER-GENERATED EXTERIOR SKYLINE */}
+      {!isCosmic && location !== 'cave' && (
+        <BlenderGLBModel url="./models/exterior_world_city.glb" position={[0, 0, 0]} />
+      )}
+
+      {/* BLENDER-GENERATED COSMIC DEEP SPACE / KNOWHERE / VORMIR / TITAN */}
+      {isCosmic && (
+        <group>
+          <BlenderGLBModel url="./models/cosmic_deep_space.glb" position={[0, 0, 0]} />
+          {/* Giant Ringed Planet & Nebula Sun */}
+          <group position={[-42, 34, -75]}>
+            <mesh>
+              <sphereGeometry args={[14, 32, 32]} />
+              <meshPhysicalMaterial
+                color={location === 'vormir' ? '#6d28d9' : location === 'titan' ? '#c2410c' : '#0284c7'}
+                roughness={0.55}
+                metalness={0.15}
+              />
+            </mesh>
+            <mesh rotation={[1.15, 0.3, 0]}>
+              <ringGeometry args={[18, 27, 48]} />
+              <meshStandardMaterial
+                color="#38bdf8"
+                emissive="#38bdf8"
+                emissiveIntensity={0.8}
+                side={THREE.DoubleSide}
+                transparent
+                opacity={0.55}
+              />
+            </mesh>
+          </group>
+        </group>
+      )}
 
       {/* CAVE ESCAPE ENVIRONMENT (Afghanistan Cave Forge) */}
       {location === 'cave' && (

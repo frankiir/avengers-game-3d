@@ -4,6 +4,8 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { HeroCharacter, MARK_TIERS, useGameStore } from '../store/useGameStore'
 import { createNanotechMaterial, evalArmorBezier } from '../shaders/NanotechShader'
+import { ALL_ARMOR_VERSIONS } from '../data/ArmorVersions'
+import { RealisticFace3D } from './RealisticFace3D'
 
 interface HeroAvatarProps {
   hero: HeroCharacter
@@ -12,6 +14,7 @@ interface HeroAvatarProps {
   isPlayer?: boolean
   isMoving?: boolean
   isAirborne?: boolean
+  meleeActive?: boolean
   holdingPhone?: boolean
   speechBubble?: string | null
   label?: string
@@ -28,6 +31,7 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
   isPlayer = false,
   isMoving = false,
   isAirborne = false,
+  meleeActive = false,
   holdingPhone = false,
   speechBubble = null,
   label,
@@ -44,7 +48,6 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
   const leftLegRef = useRef<THREE.Group>(null)
   const rightLegRef = useRef<THREE.Group>(null)
   const capeRef = useRef<THREE.Mesh>(null)
-  const hairRef = useRef<THREE.Mesh>(null)
 
   const {
     isSuitedUp,
@@ -55,30 +58,40 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
     activeHeroId,
     gameMode,
     markTierIndex,
+    selectedArmorId,
+    helmetOpen,
   } = useGameStore()
 
+  const isIronFamily = hero.id.includes('iron_man') || hero.id === 'war_machine'
+  const selectedPreset = isPlayer && isIronFamily ? ALL_ARMOR_VERSIONS.find((a) => a.id === selectedArmorId) : null
   const activeMark = isPlayer && gameMode === 'cave_escape' ? MARK_TIERS[markTierIndex] || MARK_TIERS[0] : null
 
   const primaryColor = activeMark
     ? activeMark.primaryColor
+    : selectedPreset
+    ? selectedPreset.primaryColor
     : isPlayer && activeHeroId === 'iron_man_mk85'
     ? customSuit.chestColor
     : hero.primaryColor
   const secondaryColor = activeMark
     ? activeMark.secondaryColor
+    : selectedPreset
+    ? selectedPreset.secondaryColor
     : isPlayer && activeHeroId === 'iron_man_mk85'
     ? customSuit.armsColor
     : hero.secondaryColor
   const accentColor = activeMark
     ? activeMark.accentColor
+    : selectedPreset
+    ? selectedPreset.accentColor
     : isPlayer && activeHeroId === 'iron_man_mk85'
     ? customSuit.arcColor
     : hero.accentColor
 
-  const matMetalness = activeMark ? activeMark.metalness : hero.metalness
-  const matRoughness = activeMark ? activeMark.roughness : hero.roughness
-  const matClearcoat = activeMark ? activeMark.clearcoat : hero.clearcoat
-  const suitUpType = activeMark ? activeMark.suitType : hero.suitUpType
+  const matMetalness = activeMark ? activeMark.metalness : selectedPreset ? selectedPreset.metalness : hero.metalness
+  const matRoughness = activeMark ? activeMark.roughness : selectedPreset ? selectedPreset.roughness : hero.roughness
+  const matClearcoat = activeMark ? activeMark.clearcoat : selectedPreset ? selectedPreset.clearcoat : hero.clearcoat
+  const suitUpType = activeMark ? activeMark.suitType : selectedPreset ? selectedPreset.suitType : hero.suitUpType
 
   const nanoMat = useMemo(() => createNanotechMaterial(primaryColor, accentColor), [primaryColor, accentColor])
 
@@ -118,7 +131,10 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
     if (leftArmRef.current && rightArmRef.current) {
       leftArmRef.current.rotation.x = isAirborne ? 0.35 : -walkSwing * 0.8
       leftArmRef.current.rotation.z = isAirborne ? 0.22 : 0.06
-      if (holdingPhone) {
+      if (meleeActive) {
+        rightArmRef.current.rotation.x = -1.45
+        rightArmRef.current.rotation.z = -0.15
+      } else if (holdingPhone) {
         rightArmRef.current.rotation.x = -1.05
         rightArmRef.current.rotation.z = -0.25
       } else {
@@ -132,7 +148,6 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
     capeVel.current = (capeVel.current + springForce * delta) * 0.88
     capeAngle.current += capeVel.current * delta
     if (capeRef.current) capeRef.current.rotation.x = capeAngle.current
-    if (hairRef.current) hairRef.current.rotation.x = capeAngle.current * 0.35
   })
 
   const bezierOffset = useMemo(() => new THREE.Vector3(), [])
@@ -274,43 +289,47 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
         </mesh>
 
         <group ref={headRef} position={[0, 0.49, 0]}>
-          <mesh castShadow scale={[0.92, 1.12, 0.98]}>
-            <sphereGeometry args={[0.155, 28, 28]} />
-            <meshPhysicalMaterial
-              color={showArmor && hero.hasArmor ? primaryColor : skinTone}
-              metalness={showArmor && hero.hasArmor ? matMetalness : 0.02}
-              roughness={showArmor && hero.hasArmor ? matRoughness : 0.52}
-              clearcoat={showArmor && hero.hasArmor ? matClearcoat : 0.08}
-              sheen={showArmor && hero.hasArmor ? 0 : 0.45}
-              sheenColor="#ffedd5"
-            />
-          </mesh>
-
-          {/* Sculpted Gold/Titanium Faceplate for Armored Heroes */}
-          {showArmor && hero.hasArmor && (
-            <mesh position={[0, -0.01, 0.045]} scale={[0.84, 0.96, 0.88]}>
-              <sphereGeometry args={[0.14, 24, 24, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.25, Math.PI * 0.55]} />
-              <meshPhysicalMaterial color={secondaryColor} metalness={0.94} roughness={0.14} clearcoat={1} />
-            </mesh>
-          )}
-
-          {(!showArmor || !hero.hasArmor) && (
-            <mesh ref={hairRef} position={[0, 0.055, -0.015]} castShadow scale={[0.96, 1.05, 1.0]}>
-              <sphereGeometry args={[0.16, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
-              <meshStandardMaterial color={hairColor} roughness={0.7} />
-            </mesh>
-          )}
-
-          {showArmor && hero.hasArmor && (
-            <group position={[0, 0.02, 0.15]}>
-              <mesh position={[-0.048, 0, 0]} rotation={[0, 0, -0.1]}>
-                <boxGeometry args={[0.042, 0.014, 0.02]} />
-                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={3.2} toneMapped={false} />
+          {showArmor && hero.hasArmor && !(isPlayer && helmetOpen) ? (
+            <>
+              <mesh castShadow scale={[0.92, 1.12, 0.98]}>
+                <sphereGeometry args={[0.155, 28, 28]} />
+                <meshPhysicalMaterial
+                  color={primaryColor}
+                  metalness={matMetalness}
+                  roughness={matRoughness}
+                  clearcoat={matClearcoat}
+                />
               </mesh>
-              <mesh position={[0.048, 0, 0]} rotation={[0, 0, 0.1]}>
-                <boxGeometry args={[0.042, 0.014, 0.02]} />
-                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={3.2} toneMapped={false} />
+              <mesh position={[0, -0.01, 0.045]} scale={[0.84, 0.96, 0.88]}>
+                <sphereGeometry args={[0.14, 24, 24, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.25, Math.PI * 0.55]} />
+                <meshPhysicalMaterial color={secondaryColor} metalness={0.94} roughness={0.14} clearcoat={1} />
               </mesh>
+              <group position={[0, 0.02, 0.15]}>
+                <mesh position={[-0.048, 0, 0]} rotation={[0, 0, -0.1]}>
+                  <boxGeometry args={[0.042, 0.014, 0.02]} />
+                  <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={3.2} toneMapped={false} />
+                </mesh>
+                <mesh position={[0.048, 0, 0]} rotation={[0, 0, 0.1]}>
+                  <boxGeometry args={[0.042, 0.014, 0.02]} />
+                  <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={3.2} toneMapped={false} />
+                </mesh>
+              </group>
+            </>
+          ) : (
+            <group>
+              <RealisticFace3D
+                heroId={hero.id}
+                skinTone={skinTone}
+                hairColor={hairColor}
+                showHair={!(showArmor && hero.hasArmor)}
+              />
+              {/* Retracted Faceplate on Forehead when Helmet is Open */}
+              {showArmor && hero.hasArmor && isPlayer && helmetOpen && (
+                <mesh position={[0, 0.14, 0.08]} rotation={[-0.85, 0, 0]} scale={[0.8, 0.65, 0.7]}>
+                  <sphereGeometry args={[0.13, 18, 18, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.2, Math.PI * 0.5]} />
+                  <meshPhysicalMaterial color={secondaryColor} metalness={0.95} roughness={0.12} clearcoat={1} />
+                </mesh>
+              )}
             </group>
           )}
         </group>
@@ -357,6 +376,13 @@ export const HeroAvatar: React.FC<HeroAvatarProps> = ({
               clearcoat={showArmor && hero.hasArmor ? matClearcoat : 0.1}
             />
           </mesh>
+          {/* Mark 50 / 85 Nanotech Energy Blade during Melee Combo */}
+          {meleeActive && (
+            <mesh position={[0, -0.55, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
+              <coneGeometry args={[0.055, 0.72, 6]} />
+              <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={4} toneMapped={false} />
+            </mesh>
+          )}
           {holdingPhone && (
             <mesh position={[0, -0.44, 0.1]} rotation={[-0.5, 0, 0]}>
               <boxGeometry args={[0.08, 0.15, 0.015]} />

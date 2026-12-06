@@ -4,7 +4,7 @@ import { Environment, Lightformer, OrbitControls, Stars, Html } from '@react-thr
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import { Physics } from '@react-three/rapier'
 import * as THREE from 'three'
-import { ALL_HEROES, useGameStore } from '../store/useGameStore'
+import { ALL_HEROES, ALL_VILLAINS, useGameStore } from '../store/useGameStore'
 import { HeroAvatar } from '../characters/HeroAvatar'
 import { FirstPersonHands } from '../characters/FirstPersonHands'
 import { WorldEnvironment3D } from '../city_venues/WorldEnvironment3D'
@@ -12,20 +12,22 @@ import { VehicleMesh } from '../vehicles/VehicleMesh'
 import { SpaceshipMesh } from '../spaceships/SpaceshipMesh'
 import { BlenderGLBModel } from './BlenderModelSupport'
 
-interface Projectile {
+export interface Projectile {
   id: string
   from: [number, number, number]
   to: [number, number, number]
   color: string
   progress: number
+  isBeam?: boolean
 }
 
 interface SceneControllerProps {
   projectiles: Projectile[]
   setProjectiles: React.Dispatch<React.SetStateAction<Projectile[]>>
+  meleeActive: boolean
 }
 
-const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProjectiles }) => {
+const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProjectiles, meleeActive }) => {
   const {
     activeHeroId,
     cameraMode,
@@ -37,6 +39,7 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
     enemies,
     lockedEnemyId,
     setLockedEnemy,
+    damageEnemy,
     family,
     location,
     phoneOpen,
@@ -45,6 +48,7 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
     timeScale,
     customPlayerGlbUrl,
     customBgGlbUrl,
+    allies,
   } = useGameStore()
 
   const hero = ALL_HEROES.find((h) => h.id === activeHeroId) || ALL_HEROES[0]
@@ -53,6 +57,7 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
   const [isMoving, setIsMoving] = useState(false)
   const posRef = useRef(new THREE.Vector3(...playerPos))
   const velY = useRef(0)
+  const allyFireCooldown = useRef(0)
   const { camera } = useThree()
 
   useEffect(() => {
@@ -74,8 +79,9 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
     }
   }, [])
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05) * timeScale
+    const t = state.clock.elapsedTime
     const k = keys.current
     const isShip =
       activeVehicle === 'quinjet' ||
@@ -83,7 +89,8 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
       activeVehicle === 'helicarrier' ||
       activeVehicle === 'chitauri_skiff'
     const isGroundVehicle = activeVehicle === 'suv' || activeVehicle === 'supercar' || activeVehicle === 'moto'
-    const speed = isShip ? 26 : isGroundVehicle ? 18 : (hero.speed || 12) * (k['shift'] ? 1.5 : 1)
+    const boost = k['shift'] ? 1.85 : 1.0
+    const speed = isShip ? 28 * boost : isGroundVehicle ? 19 * boost : (hero.speed || 14) * boost
 
     let moveX = 0
     let moveZ = 0
@@ -104,16 +111,19 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
       setRotY(Math.atan2(moveX, moveZ))
     }
 
-    // Flight (6-DOF feel) / Jump
+    // Endgame-style Supersonic Flight & Smooth Hover
     if (k[' ']) {
       if (hero.canFly || isShip) {
-        posRef.current.y = Math.min(35, posRef.current.y + 10 * delta)
+        posRef.current.y = Math.min(45, posRef.current.y + 13 * boost * delta)
         velY.current = 0
       } else if (posRef.current.y <= 0.06) {
-        velY.current = 7.5
+        velY.current = 7.8
       }
     } else if (k['control'] && (hero.canFly || isShip)) {
-      posRef.current.y = Math.max(0.1, posRef.current.y - 10 * delta)
+      posRef.current.y = Math.max(0, posRef.current.y - 13 * boost * delta)
+    } else if ((hero.canFly || isShip) && posRef.current.y > 0.25) {
+      // Hover smoothly in mid-air like GTA 5 Iron Man Endgame
+      posRef.current.y += Math.sin(t * 2.6) * 0.008
     } else if (!isShip) {
       velY.current -= 18 * delta
       posRef.current.y += velY.current * delta
@@ -125,6 +135,33 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
 
     if (moving || posRef.current.y > 0.05) {
       setPlayerPos([posRef.current.x, posRef.current.y, posRef.current.z])
+    }
+
+    // Allied Avengers AI Combat Support (Teammates shoot enemies automatically!)
+    const inBattle = gameMode === 'combat' || gameMode === 'survival' || gameMode === 'cave_escape'
+    if (inBattle && enemies.length > 0 && allies.length > 0) {
+      allyFireCooldown.current -= delta
+      if (allyFireCooldown.current <= 0) {
+        allyFireCooldown.current = 1.65
+        const allyIdx = Math.floor(Math.random() * allies.length)
+        const allyHero = ALL_HEROES.find((h) => h.id === allies[allyIdx]) || ALL_HEROES[1]
+        const target = enemies[Math.floor(Math.random() * enemies.length)]
+        if (target) {
+          const ax = posRef.current.x + (allyIdx - 1) * 3.2
+          const az = posRef.current.z + 2.5
+          setProjectiles((prev) => [
+            ...prev,
+            {
+              id: `ally_pr_${Date.now()}_${Math.random()}`,
+              from: [ax, posRef.current.y + 1.35, az],
+              to: [target.position[0], target.position[1] + 0.4, target.position[2]],
+              color: allyHero.accentColor || '#38bdf8',
+              progress: 0,
+            },
+          ])
+          damageEnemy(target.id, 65)
+        }
+      }
     }
 
     // Camera modes
@@ -139,8 +176,8 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
       )
       camera.lookAt(lookTarget)
     } else if (cameraMode === 'thirdPerson') {
-      const dist = isShip ? 12 : isGroundVehicle ? 8 : 5.5 * Math.max(1, heroScale * 0.6)
-      const height = isShip ? 4.5 : 2.8 * Math.max(1, heroScale * 0.6)
+      const dist = isShip ? 12 : isGroundVehicle ? 8 : (boost > 1.2 && p.y > 0.2 ? 7.2 : 5.6) * Math.max(1, heroScale * 0.6)
+      const height = isShip ? 4.5 : 2.6 * Math.max(1, heroScale * 0.6)
       const desired = new THREE.Vector3(
         p.x - Math.sin(rotY) * dist,
         p.y + height,
@@ -150,11 +187,10 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
       camera.lookAt(p.x, p.y + 1.3 * heroScale, p.z)
     }
 
-    // Advance projectiles
     if (projectiles.length > 0) {
       setProjectiles((prev) =>
         prev
-          .map((pr) => ({ ...pr, progress: pr.progress + delta * 4.5 }))
+          .map((pr) => ({ ...pr, progress: pr.progress + delta * (pr.isBeam ? 3.2 : 4.8) }))
           .filter((pr) => pr.progress < 1)
       )
     }
@@ -168,6 +204,8 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
     activeVehicle === 'benatar' ||
     activeVehicle === 'helicarrier' ||
     activeVehicle === 'chitauri_skiff'
+
+  const inBattle = gameMode === 'combat' || gameMode === 'survival' || gameMode === 'cave_escape'
 
   return (
     <>
@@ -196,7 +234,8 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
             rotationY={rotY}
             isPlayer
             isMoving={isMoving}
-            isAirborne={posRef.current.y > 0.15}
+            isAirborne={posRef.current.y > 0.18}
+            meleeActive={meleeActive}
             holdingPhone={gameMode === 'peaceful' && phoneOpen}
             speechBubble={showBubbleForPlayer}
             scaleMultiplier={heroScale}
@@ -215,6 +254,28 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
           position={[posRef.current.x, posRef.current.y, posRef.current.z]}
           rotationY={rotY}
         />
+      )}
+
+      {/* ALLIED AVENGERS TEAMMATES (Fighting alongside Player with Realistic Faces & Suits!) */}
+      {(inBattle || location === 'stark_tower_hq' || location === 'compound') && (
+        <group>
+          {allies.map((allyId, idx) => {
+            const allyHero = ALL_HEROES.find((h) => h.id === allyId) || ALL_HEROES[(idx + 1) % ALL_HEROES.length]
+            const offsetX = (idx - 1) * 3.4
+            const offsetZ = 2.6 + (idx % 2) * 1.2
+            return (
+              <HeroAvatar
+                key={allyHero.id}
+                hero={allyHero}
+                position={[posRef.current.x + offsetX, posRef.current.y, posRef.current.z + offsetZ]}
+                rotationY={rotY}
+                isMoving={isMoving}
+                isAirborne={posRef.current.y > 0.25 && !!allyHero.canFly}
+                label={`🛡️ Đồng đội: ${allyHero.name}`}
+              />
+            )
+          })}
+        </group>
       )}
 
       {/* Family Members in Peaceful Mode (Hometown) */}
@@ -251,55 +312,61 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
         </group>
       )}
 
-      {/* Enemies / Training Bots */}
-      {enemies.map((enemy) => {
+      {/* ENEMIES / VILLAINS WITH FULL REALISTIC BODIES & FACES (Zero Blood, Energy Sparks Only) */}
+      {enemies.map((enemy, idx) => {
         const isLocked = enemy.id === lockedEnemyId
+        const villainTemplate = ALL_VILLAINS[idx % ALL_VILLAINS.length]
         return (
           <group
             key={enemy.id}
-            position={enemy.position}
+            position={[enemy.position[0], 0, enemy.position[2]]}
             onClick={(e) => {
               e.stopPropagation()
               setLockedEnemy(enemy.id)
             }}
           >
-            <mesh castShadow>
-              <capsuleGeometry args={[enemy.isBoss ? 0.45 : 0.28, enemy.isBoss ? 1.1 : 0.7, 10, 16]} />
-              <meshPhysicalMaterial
-                color={enemy.color}
-                metalness={0.75}
-                roughness={0.28}
-                clearcoat={0.7}
-              />
-            </mesh>
-            <mesh position={[0, enemy.isBoss ? 1.05 : 0.7, 0]} castShadow>
-              <sphereGeometry args={[enemy.isBoss ? 0.26 : 0.19, 16, 16]} />
-              <meshStandardMaterial color={enemy.accentColor} emissive={enemy.accentColor} emissiveIntensity={1.6} />
-            </mesh>
+            <HeroAvatar
+              hero={{
+                id: villainTemplate?.id || 'thanos',
+                name: enemy.name,
+                alias: 'Enemy',
+                faction: 'villain',
+                role: 'Hostile',
+                primaryColor: enemy.color,
+                secondaryColor: '#1e293b',
+                accentColor: enemy.accentColor,
+                metalness: 0.82,
+                roughness: 0.22,
+                clearcoat: 0.85,
+                hasArmor: enemy.name.includes('Ultron') || enemy.name.includes('Mech') || enemy.name.includes('Bot'),
+                weapon: 'Energy',
+                hp: enemy.hp,
+                attack: 100,
+                speed: 10,
+              }}
+              rotationY={Math.atan2(posRef.current.x - enemy.position[0], posRef.current.z - enemy.position[2])}
+              scaleMultiplier={enemy.isBoss ? 1.32 : 1.0}
+              label={`⚔️ ${enemy.name}: ${enemy.hp}/${enemy.maxHp}`}
+            />
             {isLocked && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.9, 0]}>
-                <ringGeometry args={[0.8, 1.0, 24]} />
-                <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={3} toneMapped={false} />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
+                <ringGeometry args={[0.85, 1.08, 28]} />
+                <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={3.2} toneMapped={false} />
               </mesh>
             )}
-            <Html position={[0, enemy.isBoss ? 1.65 : 1.2, 0]} center distanceFactor={14}>
-              <div className="bg-slate-950/85 border border-rose-500/60 px-2 py-0.5 rounded text-[10px] text-rose-200 whitespace-nowrap">
-                {enemy.name}: {enemy.hp}/{enemy.maxHp}
-              </div>
-            </Html>
           </group>
         )
       })}
 
-      {/* Energy Projectiles (Repulsor / Unibeam / Missiles) */}
+      {/* Energy Projectiles & Unibeam (Zero Blood) */}
       {projectiles.map((pr) => {
         const x = THREE.MathUtils.lerp(pr.from[0], pr.to[0], pr.progress)
         const y = THREE.MathUtils.lerp(pr.from[1], pr.to[1], pr.progress)
         const z = THREE.MathUtils.lerp(pr.from[2], pr.to[2], pr.progress)
         return (
           <mesh key={pr.id} position={[x, y, z]}>
-            <sphereGeometry args={[0.22, 12, 12]} />
-            <meshStandardMaterial color={pr.color} emissive={pr.color} emissiveIntensity={4} toneMapped={false} />
+            <sphereGeometry args={[pr.isBeam ? 0.42 : 0.22, 14, 14]} />
+            <meshStandardMaterial color={pr.color} emissive={pr.color} emissiveIntensity={4.5} toneMapped={false} />
           </mesh>
         )
       })}
@@ -310,42 +377,49 @@ const SceneController: React.FC<SceneControllerProps> = ({ projectiles, setProje
 export const GameCanvas3D: React.FC<{
   projectiles: Projectile[]
   setProjectiles: React.Dispatch<React.SetStateAction<Projectile[]>>
-}> = ({ projectiles, setProjectiles }) => {
+  meleeActive: boolean
+}> = ({ projectiles, setProjectiles, meleeActive }) => {
   const { isNight, location } = useGameStore()
+  const isSpace =
+    location === 'deep_space' ||
+    location === 'knowhere' ||
+    location === 'vormir' ||
+    location === 'titan' ||
+    location === 'quantum_realm'
 
   return (
     <Canvas
       shadows
-      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       camera={{ position: [0, 4, 15], fov: 55 }}
       className="w-full h-full"
     >
-      <color attach="background" args={[isNight || location === 'titan' || location === 'quantum_realm' ? '#020617' : '#0c192c']} />
-      <fog attach="fog" args={[isNight ? '#020617' : '#0f172a', 40, 145]} />
+      <color attach="background" args={[isSpace || isNight ? '#020617' : '#0b172a']} />
+      <fog attach="fog" args={[isSpace || isNight ? '#020617' : '#0f172a', 45, 185]} />
 
-      {(isNight || location === 'asgard' || location === 'titan') && <Stars radius={120} depth={40} count={3000} factor={3} fade />}
+      {(isNight || isSpace || location === 'asgard') && <Stars radius={150} depth={55} count={4500} factor={3.5} fade />}
 
-      {/* Procedural Offline HDRI Environment Map for realistic PBR reflections */}
+      {/* Realistic PBR Studio + Skyline Environment Reflections */}
       <Environment resolution={256}>
-        <Lightformer form="rect" intensity={2.2} position={[0, 10, -10]} scale={[20, 8, 1]} color="#bae6fd" />
-        <Lightformer form="circle" intensity={3} position={[12, 8, 8]} scale={6} color="#fef08a" />
-        <Lightformer form="rect" intensity={1.2} position={[-12, 4, 6]} scale={[12, 6, 1]} color="#38bdf8" />
+        <Lightformer form="rect" intensity={2.4} position={[0, 12, -10]} scale={[24, 8, 1]} color="#bae6fd" />
+        <Lightformer form="circle" intensity={3.2} position={[14, 10, 8]} scale={7} color="#fef08a" />
+        <Lightformer form="rect" intensity={1.5} position={[-14, 5, 6]} scale={[14, 6, 1]} color="#38bdf8" />
       </Environment>
 
-      <ambientLight intensity={isNight ? 0.35 : 0.65} />
+      <ambientLight intensity={isNight || isSpace ? 0.4 : 0.72} />
       <directionalLight
-        position={[24, 38, 18]}
-        intensity={isNight ? 0.9 : 2.1}
+        position={[28, 42, 20]}
+        intensity={isNight ? 1.1 : 2.3}
         castShadow
         shadow-mapSize={[2048, 2048]}
       />
 
       <Physics gravity={[0, -18, 0]}>
-        <SceneController projectiles={projectiles} setProjectiles={setProjectiles} />
+        <SceneController projectiles={projectiles} setProjectiles={setProjectiles} meleeActive={meleeActive} />
       </Physics>
 
       <EffectComposer>
-        <Bloom mipmapBlur luminanceThreshold={1.1} intensity={0.85} />
+        <Bloom mipmapBlur luminanceThreshold={1.08} intensity={0.9} />
       </EffectComposer>
     </Canvas>
   )
