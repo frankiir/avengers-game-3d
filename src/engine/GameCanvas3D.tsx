@@ -390,17 +390,18 @@ export const GameCanvas3D: React.FC<{
   return (
     <Canvas
       shadows
-      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
+      dpr={[1, 1.5]}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}
       camera={{ position: [0, 4, 15], fov: 55 }}
       className="w-full h-full"
     >
       <color attach="background" args={[isSpace || isNight ? '#020617' : '#0b172a']} />
       <fog attach="fog" args={[isSpace || isNight ? '#020617' : '#0f172a', 45, 185]} />
 
-      {(isNight || isSpace || location === 'asgard') && <Stars radius={150} depth={55} count={4500} factor={3.5} fade />}
+      {(isNight || isSpace || location === 'asgard') && <Stars radius={150} depth={55} count={2500} factor={3.5} fade />}
 
       {/* Realistic PBR Studio + Skyline Environment Reflections */}
-      <Environment resolution={256}>
+      <Environment resolution={128}>
         <Lightformer form="rect" intensity={2.4} position={[0, 12, -10]} scale={[24, 8, 1]} color="#bae6fd" />
         <Lightformer form="circle" intensity={3.2} position={[14, 10, 8]} scale={7} color="#fef08a" />
         <Lightformer form="rect" intensity={1.5} position={[-14, 5, 6]} scale={[14, 6, 1]} color="#38bdf8" />
@@ -411,7 +412,7 @@ export const GameCanvas3D: React.FC<{
         position={[28, 42, 20]}
         intensity={isNight ? 1.1 : 2.3}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
       />
 
       <Physics gravity={[0, -18, 0]}>

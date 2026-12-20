@@ -906,7 +906,7 @@ export const useGameStore = create<GameState>()(
         }),
     }),
     {
-      name: 'avengers-game-3d-storage',
+      name: 'avengers-game-3d-storage-v2',
       partialize: (state) => ({
         credits: state.credits,
         companyRevenue: state.companyRevenue,
